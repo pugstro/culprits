@@ -1,0 +1,23 @@
+{
+  "name": "culprits",
+  "version": "0.1.0",
+  "description": "Ranks the culprit lines behind a failing vitest test with spectrum-based fault localization — one command, no config, no LLM.",
+  "author": {
+    "name": "Precision Utility Guild"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Culprits",
+    "shortDescription": "Rank source lines behind Vitest failures",
+    "longDescription": "Run deterministic spectrum-based fault localization over a failing Vitest suite and rank the source lines most likely to contain the bug.",
+    "developerName": "Precision Utility Guild",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Read",
+      "Execute"
+    ],
+    "defaultPrompt": [
+      "Use Culprits to rank the source lines behind my failing Vitest test."
+    ]
+  }
+}

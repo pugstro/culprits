@@ -1,0 +1,53 @@
+{
+  "name": "culprits",
+  "version": "0.1.0",
+  "description": "Spectrum-based fault localization for vitest — ranks the lines most likely to be your bug.",
+  "keywords": [
+    "fault-localization",
+    "sbfl",
+    "vitest",
+    "debugging",
+    "test-failure",
+    "ochiai",
+    "which-line-failed",
+    "coverage",
+    "spectrum-based",
+    "ai-agent"
+  ],
+  "author": "Precision Utility Guild",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pugstro/culprits.git",
+    "directory": "pkg"
+  },
+  "homepage": "https://github.com/pugstro/culprits#readme",
+  "bugs": {
+    "url": "https://github.com/pugstro/culprits/issues"
+  },
+  "type": "module",
+  "bin": {
+    "culprits": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc",
+    "prepublishOnly": "tsc"
+  },
+  "dependencies": {
+    "ast-v8-to-istanbul": "^1.0.5"
+  },
+  "peerDependencies": {
+    "vitest": ">=4"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.10"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "culprits",
+  "description": "Ranks the culprit lines behind a failing vitest test with spectrum-based fault localization — one command, no config, no LLM.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Precision Utility Guild"
+  }
+}

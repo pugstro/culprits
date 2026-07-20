@@ -1,0 +1,2 @@
+# Fixture vitest runs create local caches under node_modules/.vite — never commit them.
+*/node_modules/

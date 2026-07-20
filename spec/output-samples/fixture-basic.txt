@@ -1,0 +1,26 @@
+culprits · runner: vitest · tests: 11 (8 passed, 3 failed)
+
+failing tests
+  F1  test/median.test.js > median > even length returns average of the two middle elements
+  F2  test/median.test.js > median > two elements returns their average
+  F3  test/stats.test.js > stats > summary of six sensor readings
+
+top 8 suspects (all lines with nonzero score; ranked by dstar2)
+
+src/stats.js
+  #1  L12  ochiai 0.866  dstar2 9.000  ef 3/3 (F1 F2 F3)  ep 1/8  [all-fail]
+        return (sorted[mid] + sorted[mid + 1]) / 2;
+  #2  L9  ochiai 0.775  dstar2 4.500  ef 3/3 (F1 F2 F3)  ep 2/8  [all-fail]
+        const sorted = [...xs].sort((a, b) => a - b);
+  #3  L10  ochiai 0.775  dstar2 4.500  ef 3/3 (F1 F2 F3)  ep 2/8  [all-fail]
+        const mid = Math.floor(sorted.length / 2);
+  #4  L11  ochiai 0.775  dstar2 4.500  ef 3/3 (F1 F2 F3)  ep 2/8  [all-fail]
+        if (sorted.length % 2 === 0) {
+  #5  L3  ochiai 0.408  dstar2 0.333  ef 1/3 (F3)  ep 1/8
+        let total = 0;
+  #6  L4  ochiai 0.408  dstar2 0.333  ef 1/3 (F3)  ep 1/8
+        for (const x of xs) total += x;
+  #7  L5  ochiai 0.408  dstar2 0.333  ef 1/3 (F3)  ep 1/8
+        return total / xs.length;
+  #8  L2  ochiai 0.333  dstar2 0.250  ef 1/3 (F3)  ep 2/8
+        if (xs.length === 0) return 0;

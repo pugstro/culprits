@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "tool": "culprits",
+  "runner": "vitest",
+  "rankedBy": "dstar2",
+  "tests": {
+    "total": 11,
+    "passed": 8,
+    "failed": 3,
+    "skipped": 0
+  },
+  "failingTests": [
+    {
+      "id": "F1",
+      "file": "test/median.test.js",
+      "name": "median > even length returns average of the two middle elements"
+    },
+    {
+      "id": "F2",
+      "file": "test/median.test.js",
+      "name": "median > two elements returns their average"
+    },
+    {
+      "id": "F3",
+      "file": "test/stats.test.js",
+      "name": "stats > summary of six sensor readings"
+    }
+  ],
+  "suspects": [
+    {
+      "rank": 1,
+      "file": "src/stats.js",
+      "line": 12,
+      "source": "return (sorted[mid] + sorted[mid + 1]) / 2;",
+      "ochiai": 0.866,
+      "dstar2": 9,
+      "counters": { "ef": 3, "ep": 1, "nf": 0, "np": 7 },
+      "failingTests": ["F1", "F2", "F3"],
+      "passingCovering": 1,
+      "coveredByAllFailing": true
+    },
+    {
+      "rank": 2,
+      "file": "src/stats.js",
+      "line": 9,
+      "source": "const sorted = [...xs].sort((a, b) => a - b);",
+      "ochiai": 0.7746,
+      "dstar2": 4.5,
+      "counters": { "ef": 3, "ep": 2, "nf": 0, "np": 6 },
+      "failingTests": ["F1", "F2", "F3"],
+      "passingCovering": 2,
+      "coveredByAllFailing": true
+    },
+    {
+      "rank": 3,
+      "file": "src/stats.js",
+      "line": 10,
+      "source": "const mid = Math.floor(sorted.length / 2);",
+      "ochiai": 0.7746,
+      "dstar2": 4.5,
+      "counters": { "ef": 3, "ep": 2, "nf": 0, "np": 6 },
+      "failingTests": ["F1", "F2", "F3"],
+      "passingCovering": 2,
+      "coveredByAllFailing": true
+    },
+    {
+      "rank": 4,
+      "file": "src/stats.js",
+      "line": 11,
+      "source": "if (sorted.length % 2 === 0) {",
+      "ochiai": 0.7746,
+      "dstar2": 4.5,
+      "counters": { "ef": 3, "ep": 2, "nf": 0, "np": 6 },
+      "failingTests": ["F1", "F2", "F3"],
+      "passingCovering": 2,
+      "coveredByAllFailing": true
+    },
+    {
+      "rank": 5,
+      "file": "src/stats.js",
+      "line": 3,
+      "source": "let total = 0;",
+      "ochiai": 0.4082,
+      "dstar2": 0.3333,
+      "counters": { "ef": 1, "ep": 1, "nf": 2, "np": 7 },
+      "failingTests": ["F3"],
+      "passingCovering": 1,
+      "coveredByAllFailing": false
+    },
+    {
+      "rank": 6,
+      "file": "src/stats.js",
+      "line": 4,
+      "source": "for (const x of xs) total += x;",
+      "ochiai": 0.4082,
+      "dstar2": 0.3333,
+      "counters": { "ef": 1, "ep": 1, "nf": 2, "np": 7 },
+      "failingTests": ["F3"],
+      "passingCovering": 1,
+      "coveredByAllFailing": false
+    },
+    {
+      "rank": 7,
+      "file": "src/stats.js",
+      "line": 5,
+      "source": "return total / xs.length;",
+      "ochiai": 0.4082,
+      "dstar2": 0.3333,
+      "counters": { "ef": 1, "ep": 1, "nf": 2, "np": 7 },
+      "failingTests": ["F3"],
+      "passingCovering": 1,
+      "coveredByAllFailing": false
+    },
+    {
+      "rank": 8,
+      "file": "src/stats.js",
+      "line": 2,
+      "source": "if (xs.length === 0) return 0;",
+      "ochiai": 0.3333,
+      "dstar2": 0.25,
+      "counters": { "ef": 1, "ep": 2, "nf": 2, "np": 6 },
+      "failingTests": ["F3"],
+      "passingCovering": 2,
+      "coveredByAllFailing": false
+    }
+  ],
+  "totalNonzeroSuspects": 8,
+  "truncated": false
+}
