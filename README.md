@@ -10,7 +10,7 @@ Every suspect comes with evidence: its scores and the failing tests that hit it.
 No config, no daemon, no index, no API key, no LLM. Fully deterministic.
 
 ```
-npx culprits
+npx @precisionutilityguild/culprits
 ```
 
 ## Example
@@ -99,7 +99,7 @@ derivation: [spec/output-samples/DERIVATION.md](spec/output-samples/DERIVATION.m
 
 ## Repo layout
 
-- [pkg/](pkg/) — the npm package (`npx culprits`)
+- [pkg/](pkg/) — the npm package (`npx @precisionutilityguild/culprits`)
 - [skills/culprits/](skills/culprits/) — Claude Code skill wrapper
 - [spec/](spec/) — input fixture and golden outputs
 - [notes/](notes/) — the receipts: [research & competitor sweep](notes/research-2026-07-15.md),

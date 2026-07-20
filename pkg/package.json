@@ -1,5 +1,5 @@
 {
-  "name": "culprits",
+  "name": "@precisionutilityguild/culprits",
   "version": "0.1.1",
   "description": "Spectrum-based fault localization for vitest — ranks the lines most likely to be your bug.",
   "keywords": [

@@ -1,7 +1,7 @@
 ---
 name: culprits
 description: >-
-  Invoke when a vitest test is failing during a coding session and the cause isn't obvious from the assertion message — especially "big diff, small failure" situations where a change touched many lines but one test broke. Runs `npx culprits --json` in the project root to get a ranked list of suspect source lines (spectrum-based fault localization) so you debug the top suspects instead of re-reading the whole diff. Thin wrapper around the CLI; deterministic, no LLM, no config, no index.
+  Invoke when a vitest test is failing during a coding session and the cause isn't obvious from the assertion message — especially "big diff, small failure" situations where a change touched many lines but one test broke. Runs `npx @precisionutilityguild/culprits --json` in the project root to get a ranked list of suspect source lines (spectrum-based fault localization) so you debug the top suspects instead of re-reading the whole diff. Thin wrapper around the CLI; deterministic, no LLM, no config, no index.
 ---
 
 # Culprits
@@ -27,11 +27,11 @@ Skip it when the assertion message already names the bug, or when the suite is g
 From the repo root:
 
 ```
-npx culprits --json
+npx @precisionutilityguild/culprits --json
 ```
 
 Use `--json` for machine reading. Pass a file filter through to vitest after `--`
-(e.g. `npx culprits --json -- test/median.test.js`) to scope the run. `-n <N>` /
+(e.g. `npx @precisionutilityguild/culprits --json -- test/median.test.js`) to scope the run. `-n <N>` /
 `--top <N>` sets how many suspects to return (default 10); `--all` dumps every nonzero
 line — don't (see below).
 

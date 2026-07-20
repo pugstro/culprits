@@ -10,7 +10,7 @@ with evidence: which failing tests hit each line. No config, no daemon, no API k
 calls — fully deterministic.
 
 ```
-npx culprits
+npx @precisionutilityguild/culprits
 ```
 
 ## Usage
