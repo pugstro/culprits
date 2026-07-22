@@ -18,6 +18,30 @@ const anyFunctions = [
 ];
 
 describe("untrusted mapping (MAJOR 2)", () => {
+	test("matching the probe prefix but diverging later is untrusted", async () => {
+		const longCode = `${"const prefix = 1;".repeat(5)}\nexport const answer = 42;\n`;
+		const longBridge: VitestBridge = {
+			transform: async () => ({ code: longCode }),
+			parseAst: async () => ({ type: "Program", body: [], sourceType: "module" }),
+		};
+		const divergent = `${longCode.slice(0, 64)}DIFFERENT AFTER THE PROBE`;
+		const mapper = new CoverageMapper(longBridge, new Map([[URL, divergent]]));
+		const result = await mapper.coveredLines(URL, anyFunctions);
+		expect(result.untrusted).toBe(true);
+	});
+
+	test("parse failures are untrusted rather than trusted-empty", async () => {
+		const throwingBridge: VitestBridge = {
+			transform: async () => ({ code: TRANSFORM_CODE }),
+			parseAst: async () => {
+				throw new Error("parse failed");
+			},
+		};
+		const mapper = new CoverageMapper(throwingBridge, new Map([[URL, TRANSFORM_CODE]]));
+		const result = await mapper.coveredLines(URL, anyFunctions);
+		expect(result.untrusted).toBe(true);
+	});
+
 	test("divergent executed source (probe not found) is flagged untrusted, not ranked", async () => {
 		// Executed source shares no 64-char prefix with the transform output —
 		// e.g. a vite plugin rewrote the module. Offsets cannot be shifted safely.

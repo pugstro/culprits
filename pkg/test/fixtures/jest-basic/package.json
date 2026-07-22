@@ -1,0 +1,10 @@
+{
+  "name": "culprits-jest-basic-fixture",
+  "private": true,
+  "jest": {
+    "bail": 1
+  },
+  "devDependencies": {
+    "jest": "^30.4.2"
+  }
+}
