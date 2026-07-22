@@ -1,12 +1,12 @@
 ---
 name: culprits
 description: >-
-  Invoke when a vitest test is failing during a coding session and the cause isn't obvious from the assertion message — especially "big diff, small failure" situations where a change touched many lines but one test broke. Runs `npx @precisionutilityguild/culprits --json` in the project root to get a ranked list of suspect source lines (spectrum-based fault localization) so you debug the top suspects instead of re-reading the whole diff. Thin wrapper around the CLI; deterministic, no LLM, no config, no index.
+  Invoke when a Vitest or Jest test is failing during a coding session and the cause isn't obvious from the assertion message — especially "big diff, small failure" situations where a change touched many lines but one test broke. Runs `npx @precisionutilityguild/culprits --json` in the project root to get a ranked list of suspect source lines (spectrum-based fault localization) so you debug the top suspects instead of re-reading the whole diff. Thin wrapper around the CLI; deterministic, no LLM, no config, no index.
 ---
 
 # Culprits
 
-`culprits` runs the project's existing vitest suite once with per-test coverage and ranks
+`culprits` runs the project's existing Vitest or Jest suite once with per-test coverage and ranks
 the source lines most likely to be the bug — the lines covered disproportionately by
 failing vs. passing tests (DStar2 score primary, Ochiai as the first tie-break). It is a
 deterministic instrument: **it does the coverage math, you bring the reasoning.** No
@@ -14,7 +14,7 @@ daemon, no index, no API key.
 
 ## When to reach for it
 
-A vitest test fails and the cause is **not** obvious from the assertion message. The sweet
+A Vitest or Jest test fails and the cause is **not** obvious from the assertion message. The sweet
 spot is "big diff, small failure": a change touched dozens of lines and one test went red.
 Reach for `culprits` before re-reading every changed file — the ranking shortlists the
 culprit from the execution facts you'd otherwise reconstruct by hand.
@@ -30,10 +30,11 @@ From the repo root:
 npx @precisionutilityguild/culprits --json
 ```
 
-Use `--json` for machine reading. Pass a file filter through to vitest after `--`
+Use `--json` for machine reading. Pass a file filter through to the selected runner after `--`
 (e.g. `npx @precisionutilityguild/culprits --json -- test/median.test.js`) to scope the run. `-n <N>` /
 `--top <N>` sets how many suspects to return (default 10); `--all` dumps every nonzero
-line — don't (see below).
+line — don't (see below). Runner detection is automatic; use `--runner vitest|jest` only
+when the repo contains both or detection is otherwise ambiguous.
 
 **Run the full suite first.** Passing tests are the discriminator — scoping them away is
 how rankings get *worse*, not better (measured, `notes/benchmark-2026-07-16.md`):
@@ -52,8 +53,8 @@ Branch on the **exit code** — it is the contract, not the stdout:
 |------|---------|------------|
 | 0 | Ranking produced (≥1 failing test, coverage collected) | Read the suspects, debug the top ones. |
 | 3 | Suite is green — nothing to localize | Stop; there's no failure to chase. |
-| 2 | Usage error / refusal (bad flags, no vitest, or the project's own `--coverage` is enabled) | Tell the user the reason; don't fight it — e.g. project coverage must be off for `culprits` to run. |
-| 1 | Runtime failure (vitest crashed, coverage collection failed, or some test files failed to *collect* — bad import/alias/syntax) | Fall back to normal debugging; the stderr names the cause (e.g. "N test file(s) failed to collect") — surface it and run vitest directly to fix collection first. |
+| 2 | Usage error / refusal (bad flags, missing selected runner, or project `--coverage` is enabled) | Tell the user the reason; don't fight it — project coverage must be off for `culprits` to run. |
+| 1 | Runtime failure (runner crashed, coverage collection failed, or some test files failed to *collect* — bad import/alias/syntax) | Fall back to normal debugging; surface stderr and run the selected runner directly to fix collection first. |
 
 ## Read the ranking
 
@@ -76,8 +77,12 @@ that line.
 
 ## Limitations to respect
 
-- **Vitest only.** No jest, mocha, or node:test — if the project doesn't use vitest, this
-  tool doesn't apply.
+- **Vitest 4+ and Jest 29+ only.** No mocha or node:test.
+- **Multi-project configs are refused.** Run inside one Vitest/Jest project directory.
+- **Transformed Jest code needs source maps.** Unverifiable files are excluded rather
+  than assigned guessed source lines.
+- **Jest uses jest-circus plus the default Node environment.** Custom/per-file environments
+  and retries may be refused when they prevent complete one-record-per-test attribution.
 - **`test.concurrent` tests get serialized** (or flagged unattributable); attribution
   can't be recovered for genuinely concurrent runs.
 - **Module-scope (top-level) lines aren't attributed** — a bug in import-time code won't

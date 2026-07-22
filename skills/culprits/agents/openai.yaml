@@ -1,4 +1,4 @@
 interface:
   display_name: "Culprits"
-  short_description: "Rank source lines behind Vitest failures"
-  default_prompt: "Use $culprits to rank the source lines behind my failing Vitest test."
+  short_description: "Rank source lines behind Vitest and Jest failures"
+  default_prompt: "Use $culprits to rank the source lines behind my failing Vitest or Jest test."
