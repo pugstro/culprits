@@ -6,6 +6,7 @@
  * serialized as a bare number (trailing zeros drop, integers stay bare).
  */
 import type { Counters, ScoredLine } from "./score.js";
+import type { RunnerName } from "./adapters.js";
 
 export interface FailingTest {
 	id: string;
@@ -21,6 +22,7 @@ export interface TestTotals {
 }
 
 export interface Report {
+	runner?: RunnerName; // defaults to vitest for compatibility with v1 callers
 	totals: TestTotals;
 	failingTests: FailingTest[];
 	ranked: ScoredLine[]; // already sorted, already sliced to top-N
@@ -49,9 +51,10 @@ function humanScore(x: number): string {
 
 export function formatHuman(report: Report): string {
 	const { totals, failingTests, ranked, totalNonzero } = report;
+	const runner = report.runner ?? "vitest";
 	const lines: string[] = [];
 	lines.push(
-		`culprits · runner: vitest · tests: ${totals.total} (${totals.passed} passed, ${totals.failed} failed)`,
+		`culprits · runner: ${runner} · tests: ${totals.total} (${totals.passed} passed, ${totals.failed} failed)`,
 	);
 	lines.push("");
 	lines.push("failing tests");
@@ -105,11 +108,12 @@ function j(value: string | number | boolean | ("inf")): string {
 
 export function formatJson(report: Report): string {
 	const { totals, failingTests, ranked, totalNonzero, truncated, rankedBy } = report;
+	const runner = report.runner ?? "vitest";
 	const out: string[] = [];
 	out.push("{");
 	out.push(`  "version": 1,`);
 	out.push(`  "tool": "culprits",`);
-	out.push(`  "runner": "vitest",`);
+	out.push(`  "runner": ${j(runner)},`);
 	out.push(`  "rankedBy": ${j(rankedBy)},`);
 	out.push(`  "tests": {`);
 	out.push(`    "total": ${totals.total},`);

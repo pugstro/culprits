@@ -1,52 +1,51 @@
 #!/usr/bin/env node
 /**
- * culprits — spectrum-based fault localization for vitest.
+ * culprits — spectrum-based fault localization for Vitest and Jest.
  *
  * Runs the project's suite once with per-test coverage, computes per-line
  * suspiciousness (DStar2 primary, Ochiai first tie-break), and prints a ranked
  * list of suspect lines with the failing tests covering each.
  *
  * Exit codes: 0 ranking produced · 1 runtime failure · 2 usage error /
- * no vitest / coverage.enabled conflict · 3 suite is green.
+ * missing runner / coverage conflict · 3 suite is green.
  */
 import { readFileSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import {
-	NoVitestError,
-	SuspectSetupError,
-	collect,
-	loadVitestNodeApi,
-	projectRootFrom,
-	resolveVitest,
-	type TestRecord,
-} from "./collect.js";
+import { RunnerAdapterError, detectRunner, isMultiProject, prepareRunner, type RunnerName } from "./adapters.js";
+import { projectRootFrom, type TestRecord } from "./collect.js";
 import { type FailingTest, type Report, type TestTotals, formatHuman, formatJson } from "./format.js";
-import { CoverageMapper, type VitestBridge } from "./map.js";
+import { CoverageMapper } from "./map.js";
 import { type Counters, type ScoredLine, compareLines, dstar2, ochiai } from "./score.js";
 
 interface Options {
 	json: boolean;
 	top: number;
 	all: boolean;
+	runner?: RunnerName;
 	passthrough: string[];
 }
 
-const USAGE = `culprits — spectrum-based fault localization for vitest
+const USAGE = `culprits — spectrum-based fault localization for Vitest and Jest
 
-Usage: culprits [options] [-- <vitest args>]
+Usage: culprits [options] [-- <runner args>]
 
 Options:
   --json            Machine-readable output.
   -n, --top <N>     Number of suspect lines to show (default 10).
   --all             Show every line with a nonzero score.
+  --runner <name>   Force runner detection: vitest or jest.
   -h, --help        Show this help.
 
-Everything after \`--\` is passed through to vitest (e.g. a file filter).`;
+Everything after \`--\` is passed through to the selected runner (e.g. a file filter).`;
 
 const COVERAGE_REFUSAL =
 	"culprits: the project's own coverage is enabled (coverage.enabled). Running culprits alongside\n" +
 	"the v8 coverage provider silently zeroes the official report. Disable coverage and re-run.\n";
+
+const JEST_COVERAGE_REFUSAL =
+	"culprits: the project's own Jest coverage is enabled (collectCoverage / --coverage). Running\n" +
+	"culprits alongside it conflicts with per-test coverage collection. Disable coverage and re-run.\n";
 
 // True when a vitest passthrough arg turns coverage on. `--coverage`,
 // `--coverage=true`, and any `--coverage.<key>` (e.g. `--coverage.enabled`,
@@ -78,6 +77,15 @@ function parseArgs(argv: string[]): Options | { help: true } | { error: string }
 			opts.all = true;
 		} else if (arg === "-h" || arg === "--help") {
 			return { help: true };
+		} else if (arg === "--runner") {
+			const value = argv[i + 1];
+			if (value !== "vitest" && value !== "jest") return { error: `invalid value for --runner: ${value ?? ""}` };
+			opts.runner = value;
+			i += 1;
+		} else if (arg?.startsWith("--runner=")) {
+			const value = arg.slice("--runner=".length);
+			if (value !== "vitest" && value !== "jest") return { error: `invalid value for --runner: ${value}` };
+			opts.runner = value;
 		} else if (arg === "-n" || arg === "--top") {
 			const value = argv[i + 1];
 			if (value == null) return { error: `${arg} requires a number` };
@@ -130,68 +138,34 @@ async function main(): Promise<number> {
 	}
 	const opts = parsed;
 	const root = projectRootFrom(process.cwd());
-
-	// Ensure vitest is present before doing anything expensive.
-	try {
-		resolveVitest(root);
-	} catch (err) {
-		if (err instanceof NoVitestError) {
-			process.stderr.write("culprits: no vitest found in this project (looked for the 'vitest' package).\n");
-			return 2;
-		}
-		throw err;
-	}
+	const runner = opts.runner ?? detectRunner(root);
 
 	// Passthrough can turn coverage on even when the project config leaves it off
 	// (`suspect -- --coverage`), and collect() forwards passthrough to vitest. The
 	// project-config guard below cannot see those flags, so refuse up front.
 	if (passthroughEnablesCoverage(opts.passthrough)) {
-		process.stderr.write(COVERAGE_REFUSAL);
+		process.stderr.write(runner === "jest" ? JEST_COVERAGE_REFUSAL : COVERAGE_REFUSAL);
 		return 2;
 	}
 
-	// Build the vitest node bridge once — used to detect coverage.enabled and to
-	// transform source files for offset->line mapping.
-	const { createVitest, parseAstAsync } = await loadVitestNodeApi(root);
-	const vitest = await createVitest("test", { watch: false, run: true });
+	let session;
 	try {
-		const rootProject = vitest.getRootProject();
-		if (rootProject.config?.coverage?.enabled) {
-			process.stderr.write(COVERAGE_REFUSAL);
-			return 2;
-		}
-
-		// Multi-project / workspace configs (`test.projects`) are not supported in
-		// v1: our runner is injected at the root `test.runner`, which vitest does
-		// NOT propagate into sub-projects, so no per-test coverage is recorded and
-		// nothing can be localized. Detect and refuse with an honest message rather
-		// than mis-reporting it as a collection failure. (Verified: a `test.projects`
-		// config yields named sub-projects; a plain single config does not.)
-		if (isMultiProject(vitest)) {
+		session = await prepareRunner(runner, root, opts.passthrough);
+	} catch (error) {
+		if (error instanceof RunnerAdapterError) {
 			process.stderr.write(
-				"culprits: this project uses a vitest workspace / test.projects config, which v1 does not\n" +
-					"support — the per-test coverage runner cannot be injected into sub-projects. Run culprits\n" +
-					"inside an individual project directory instead.\n",
+				error.kind === "coverage" ? (runner === "jest" ? JEST_COVERAGE_REFUSAL : COVERAGE_REFUSAL) : error.message,
 			);
+			return error.exitCode;
+		}
+		throw error;
+	}
+	try {
+		const { records, runnerExit, internalUrls, erroredFiles, incompleteMessage } = session.collected;
+		if (incompleteMessage) {
+			process.stderr.write(incompleteMessage);
 			return 1;
 		}
-
-		// The project's resolved config file (undefined when the project has none).
-		// The synthetic config imports it and merges the suspect overrides on top,
-		// so resolve.alias / plugins / test.include are inherited.
-		const projectConfigFile: string | undefined = rootProject.vite?.config?.configFile;
-
-		let collected: Awaited<ReturnType<typeof collect>>;
-		try {
-			collected = await collect(root, opts.passthrough, projectConfigFile);
-		} catch (err) {
-			if (err instanceof SuspectSetupError) {
-				process.stderr.write(`culprits: ${err.message}\n`);
-				return 1;
-			}
-			throw err;
-		}
-		const { records, executedSources, vitestExit, runnerUrl, erroredFiles } = collected;
 
 		// Fail loud on incomplete collection — but only on POSITIVE evidence of a
 		// collection error, not merely "zero records + nonzero exit". vitest's JSON
@@ -205,7 +179,7 @@ async function main(): Promise<number> {
 				`culprits: ${erroredFiles.length} test file(s) failed to collect (import/config/syntax error), ` +
 					"so the run is incomplete and any ranking would be unreliable:\n" +
 					erroredFiles.map((f) => `  ${rel(root, f)}\n`).join("") +
-					"Run vitest directly to see the errors, then re-run culprits once they resolve.\n",
+					`Run ${runner} directly to see the errors, then re-run culprits once they resolve.\n`,
 			);
 			return 1;
 		}
@@ -214,15 +188,15 @@ async function main(): Promise<number> {
 			// No per-test coverage collected. Two distinct causes, same exit code
 			// (1) but different messages: vitest ran cleanly yet no test matched,
 			// vs. vitest failed/crashed before the runner could record anything.
-			if (vitestExit === 0) {
+			if (runnerExit === 0) {
 				process.stderr.write(
-					"culprits: vitest ran but no tests matched — nothing to localize.\n" +
-						"(Check your test file filter, or run vitest directly to confirm tests exist.)\n",
+					`culprits: ${runner} ran but no tests matched — nothing to localize.\n` +
+						`(Check your test file filter, or run ${runner} directly to confirm tests exist.)\n`,
 				);
 			} else {
 				process.stderr.write(
-					`culprits: vitest exited ${vitestExit} before any per-test coverage was recorded.\n` +
-						"The suite likely failed to start (config/import error); run vitest directly to see why.\n",
+					`culprits: ${runner} exited ${runnerExit} before any per-test coverage was recorded.\n` +
+						`The suite likely failed to start (config/import error); run ${runner} directly to see why.\n`,
 				);
 			}
 			return 1;
@@ -231,7 +205,7 @@ async function main(): Promise<number> {
 		const totals = tallyTotals(records);
 		if (totals.failed === 0) {
 			process.stdout.write(
-				`culprits · runner: vitest · tests: ${totals.total} (${totals.passed} passed, 0 failed)\n\n` +
+				`culprits · runner: ${runner} · tests: ${totals.total} (${totals.passed} passed, 0 failed)\n\n` +
 					"suite is green — nothing to localize.\n",
 			);
 			return 3;
@@ -244,14 +218,7 @@ async function main(): Promise<number> {
 		const excludedUrls = new Set(
 			records.map((r) => (r.file ? pathToFileURL(r.file).href : undefined)).filter((u): u is string => Boolean(u)),
 		);
-		excludedUrls.add(runnerUrl);
-
-		const bridge: VitestBridge = {
-			transform: async (url) => rootProject.vite.environments.ssr.transformRequest(url),
-			parseAst: (code) => parseAstAsync(code),
-		};
-		const executed = new Map<string, string>(executedSources);
-		const mapper = new CoverageMapper(bridge, executed);
+		for (const url of internalUrls) excludedUrls.add(url);
 
 		const unattributable = records.filter(
 			(r) => r.outstanding > 0 && (r.state === "pass" || r.state === "fail"),
@@ -263,7 +230,7 @@ async function main(): Promise<number> {
 			);
 		}
 
-		const ranked = await buildRanking(records, mapper, excludedUrls, idByTaskId, totals, root, opts);
+		const ranked = await buildRanking(records, session.mapper, excludedUrls, idByTaskId, totals, root, opts);
 
 		if (ranked.untrustedFiles.length > 0) {
 			process.stderr.write(
@@ -282,6 +249,7 @@ async function main(): Promise<number> {
 		}
 
 		const report: Report = {
+			runner,
 			totals,
 			failingTests: buildFailingTests(failingOrdered),
 			ranked: ranked.shown,
@@ -293,21 +261,11 @@ async function main(): Promise<number> {
 		process.stdout.write(opts.json ? formatJson(report) : formatHuman(report));
 		return 0;
 	} finally {
-		await vitest.close();
+		await session.close();
 	}
 }
 
-// True when the project is a vitest workspace / test.projects setup with more
-// than one resolved sub-project — the only case our root-level runner injection
-// cannot serve. A plain single config counts as one project even when it sets
-// `test.name` (measured: es-toolkit / zustand name their single project), so a
-// name alone must NOT flag it as multi-project. Detection is purely on count.
-// biome-ignore lint/suspicious/noExplicitAny: vitest node instance shape varies by version
-export function isMultiProject(vitest: any): boolean {
-	const projects: unknown = vitest?.projects;
-	if (!Array.isArray(projects)) return false;
-	return projects.length > 1;
-}
+export { isMultiProject };
 
 function tallyTotals(records: TestRecord[]): TestTotals {
 	let passed = 0;
@@ -372,21 +330,25 @@ async function buildRanking(
 				untrustedUrls.add(script.url);
 				continue;
 			}
-			trustedUrls.add(script.url);
 			if (result.lines.size === 0) continue;
-			const relPath = rel(root, urlToLocalPath(script.url));
-			for (const line of result.lines) {
-				const key = `${relPath}:${line}`;
-				let entry = accum.get(key);
-				if (!entry) {
-					entry = { file: relPath, line, ef: 0, ep: 0, failingIds: [] };
-					accum.set(key, entry);
-				}
-				if (failing) {
-					entry.ef += 1;
-					if (fid) entry.failingIds.push(fid);
-				} else {
-					entry.ep += 1;
+			const mappedSources =
+				result.sources.size > 0 ? result.sources : new Map<string, Set<number>>([[script.url, result.lines]]);
+			for (const [source, lines] of mappedSources) {
+				trustedUrls.add(source);
+				const relPath = rel(root, urlToLocalPath(source));
+				for (const line of lines) {
+					const key = `${relPath}:${line}`;
+					let entry = accum.get(key);
+					if (!entry) {
+						entry = { file: relPath, line, ef: 0, ep: 0, failingIds: [] };
+						accum.set(key, entry);
+					}
+					if (failing) {
+						entry.ef += 1;
+						if (fid) entry.failingIds.push(fid);
+					} else {
+						entry.ep += 1;
+					}
 				}
 			}
 		}

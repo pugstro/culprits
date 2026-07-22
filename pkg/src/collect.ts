@@ -47,8 +47,12 @@ export interface TestRecord {
 export interface CollectResult {
 	records: TestRecord[];
 	executedSources: Map<string, string>; // url -> exact executed source
-	vitestExit: number;
-	runnerUrl: string; // file:// URL of the injected runner (excluded from ranking)
+	runnerExit: number;
+	internalUrls: Set<string>; // injected runner/environment scripts excluded from ranking
+	// Runner-positive evidence that assertion results and coverage records do not
+	// describe the same complete suite (for example, a Jest docblock environment
+	// bypassed the injected collector, or a retry produced duplicate records).
+	incompleteMessage?: string;
 	// Absolute paths of test files vitest reported as FAILED TO COLLECT (an
 	// import/config/syntax error: the file's suite failed with zero assertions
 	// run). Distinct from files with ordinary failing tests, and from skipped
@@ -170,8 +174,8 @@ export async function collect(
 		return {
 			records,
 			executedSources,
-			vitestExit: exit,
-			runnerUrl: pathToFileURL(runnerPath).href,
+			runnerExit: exit,
+			internalUrls: new Set([pathToFileURL(runnerPath).href]),
 			erroredFiles,
 		};
 	} finally {
@@ -223,7 +227,7 @@ function runVitest(
 	});
 }
 
-function readOut(outDir: string): {
+export function readOut(outDir: string): {
 	records: TestRecord[];
 	executedSources: Map<string, string>;
 } {
@@ -283,7 +287,7 @@ export function classifyErroredFiles(report: JsonReport): string[] {
 	return errored;
 }
 
-function readErroredFiles(reportPath: string): string[] {
+export function readErroredFiles(reportPath: string): string[] {
 	if (!existsSync(reportPath)) return [];
 	try {
 		const report = JSON.parse(readFileSync(reportPath, "utf8")) as JsonReport;

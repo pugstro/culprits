@@ -37,11 +37,14 @@ interface TransformResult {
 	map?: any;
 }
 
-export interface VitestBridge {
+export interface TransformBridge {
 	transform(url: string): Promise<TransformResult | null>;
 	// biome-ignore lint/suspicious/noExplicitAny: estree Program from vitest's parseAst
 	parseAst(code: string): Promise<any>;
 }
+
+// Compatibility alias for callers/tests written before the runner seam.
+export type VitestBridge = TransformBridge;
 
 // Per source file: everything needed to convert any test's coverage for it.
 interface PreparedFile {
@@ -75,9 +78,16 @@ function deriveWrapperLength(executedSource: string | undefined, transformCode: 
 		return executedSource.length === 0 ? 0 : null;
 	}
 	const probe = transformCode.slice(0, Math.min(WRAPPER_PROBE_LEN, transformCode.length));
-	const idx = executedSource.indexOf(probe);
-	if (idx < 0) return null; // divergent transform — untrusted
-	return idx; // idx === 0 is a genuinely unwrapped module (verified)
+	let idx = executedSource.indexOf(probe);
+	while (idx >= 0) {
+		if (executedSource.slice(idx, idx + transformCode.length) === transformCode) {
+			// More than one full match is ambiguous: offsets could refer to either.
+			if (executedSource.indexOf(transformCode, idx + 1) >= 0) return null;
+			return idx; // idx === 0 is a genuinely unwrapped module (verified)
+		}
+		idx = executedSource.indexOf(probe, idx + 1);
+	}
+	return null; // divergent transform — untrusted
 }
 
 // Result of mapping one test's coverage for one file.
@@ -85,6 +95,7 @@ function deriveWrapperLength(executedSource: string | undefined, transformCode: 
 //   lines must NOT be ranked (caller warns once and excludes the file).
 export interface CoveredLinesResult {
 	lines: Set<number>;
+	sources: Map<string, Set<number>>;
 	untrusted: boolean;
 }
 
@@ -96,7 +107,7 @@ export class CoverageMapper {
 	private prepared = new Map<string, PrepareOutcome>();
 
 	constructor(
-		private bridge: VitestBridge,
+		private bridge: TransformBridge,
 		private executedSources: Map<string, string>,
 	) {}
 
@@ -135,7 +146,7 @@ export class CoverageMapper {
 				}
 			}
 		} catch {
-			prepared = null;
+			prepared = UNTRUSTED;
 		}
 		this.prepared.set(url, prepared);
 		return prepared;
@@ -147,8 +158,9 @@ export class CoverageMapper {
 	async coveredLines(url: string, functions: V8Function[]): Promise<CoveredLinesResult> {
 		const file = await this.prepare(url);
 		const lines = new Set<number>();
-		if (file === null) return { lines, untrusted: false };
-		if (file === UNTRUSTED) return { lines, untrusted: true };
+		const sources = new Map<string, Set<number>>();
+		if (file === null) return { lines, sources, untrusted: false };
+		if (file === UNTRUSTED) return { lines, sources, untrusted: true };
 
 		let coverage: CoverageMapData;
 		try {
@@ -160,16 +172,19 @@ export class CoverageMapper {
 				wrapperLength: file.wrapperLength,
 			})) as unknown as CoverageMapData;
 		} catch {
-			return { lines, untrusted: false };
+			return { lines, sources, untrusted: true };
 		}
 
-		const data = coverage[file.absPath] ?? Object.values(coverage)[0];
-		if (!data) return { lines, untrusted: false };
-		for (const [id, loc] of Object.entries(data.statementMap)) {
-			if ((data.s[id] ?? 0) > 0 && loc.start.line != null) {
-				lines.add(loc.start.line);
+		for (const [source, data] of Object.entries(coverage)) {
+			const sourceLines = new Set<number>();
+			for (const [id, loc] of Object.entries(data.statementMap)) {
+				if ((data.s[id] ?? 0) > 0 && loc.start.line != null) {
+					lines.add(loc.start.line);
+					sourceLines.add(loc.start.line);
+				}
 			}
+			if (sourceLines.size > 0) sources.set(source, sourceLines);
 		}
-		return { lines, untrusted: false };
+		return { lines, sources, untrusted: false };
 	}
 }
