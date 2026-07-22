@@ -37,7 +37,7 @@ output and `"coveredByAllFailing": true` in JSON — a display marker only, neve
 | Runner | Versions | Injection | Project config |
 |--------|----------|-----------|----------------|
 | Vitest | 4+ | Custom runner through a merged synthetic config | Inherited |
-| Jest | 29+ | jest-circus environment via CLI; serialized in-band | Inherited |
+| Jest | 30+ | jest-circus environment via CLI; serialized in-band | Inherited |
 
 Both packages are optional peers: the consuming project needs only the runner it uses.
 
@@ -80,7 +80,7 @@ scales with failing-test diversity and falls with coverage breadth:
 
 ## Limitations
 
-- **Vitest 4+ and Jest 29+ only.** Detection prefers Jest when a Jest config/`jest` field
+- **Vitest 4+ and Jest 30+ only.** Detection prefers Jest when a Jest config/`jest` field
   exists, selects a sole declared Jest dependency, and otherwise preserves the Vitest
   default. Use `--runner vitest|jest` to override it.
 - **Module-scope (top-level) code is not ranked** — it evaluates once at import time and

@@ -77,7 +77,7 @@ that line.
 
 ## Limitations to respect
 
-- **Vitest 4+ and Jest 29+ only.** No mocha or node:test.
+- **Vitest 4+ and Jest 30+ only.** No mocha or node:test.
 - **Multi-project configs are refused.** Run inside one Vitest/Jest project directory.
 - **Transformed Jest code needs source maps.** Unverifiable files are excluded rather
   than assigned guessed source lines.

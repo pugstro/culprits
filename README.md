@@ -56,7 +56,7 @@ failure. Full contract and flag details: [pkg/README.md](pkg/README.md).
 | Runner | Versions | Configuration | Multi-project |
 |--------|----------|---------------|---------------|
 | Vitest | 4+ | Existing config is merged; aliases/plugins/includes survive | Refused |
-| Jest | 29+ | Existing config stays active; environment is injected by CLI | Refused |
+| Jest | 30+ | Existing config stays active; environment is injected by CLI | Refused |
 
 Detection prefers an explicit Jest config or `package.json` `jest` field, then a sole
 declared Jest dependency; otherwise it keeps the Vitest default. Override with
@@ -105,7 +105,7 @@ derivation: [spec/output-samples/DERIVATION.md](spec/output-samples/DERIVATION.m
 
 ## Limitations
 
-- **Vitest 4+ and Jest 29+ only.** Use `--runner vitest|jest` when detection is ambiguous.
+- **Vitest 4+ and Jest 30+ only.** Use `--runner vitest|jest` when detection is ambiguous.
 - Module-scope (top-level) code is not ranked — it runs once at import time and belongs
   to no single test.
 - Vitest workspace / `test.projects` and Jest `projects` configs are refused — run

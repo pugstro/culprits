@@ -45,7 +45,7 @@
     "ast-v8-to-istanbul": "^1.0.5"
   },
   "peerDependencies": {
-    "jest": ">=29",
+    "jest": ">=30",
     "vitest": ">=4"
   },
   "peerDependenciesMeta": {
