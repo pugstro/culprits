@@ -167,7 +167,7 @@ async function prepareJest(projectRoot: string, passthroughArgs: string[]): Prom
 		throw new RunnerAdapterError("", 2, "coverage");
 	}
 	const unsupportedEnvironment = config.configs?.find(
-		(entry) => entry.testEnvironment && !sameFile(entry.testEnvironment, resolved.environmentBase),
+		(entry) => entry.testEnvironment && !isDefaultNodeEnvironment(entry.testEnvironment, resolved.environmentBase),
 	);
 	if (unsupportedEnvironment?.testEnvironment) {
 		throw new RunnerAdapterError(
@@ -240,11 +240,45 @@ async function prepareJest(projectRoot: string, passthroughArgs: string[]): Prom
 	};
 }
 
+// A project runs the default Node environment when Jest's resolved
+// `testEnvironment` file belongs to the `jest-environment-node` package —
+// regardless of *which copy*. Under hoisted-vs-nested node_modules layouts
+// this package's own resolved copy and the project's copy can be two distinct
+// files of the same package, so realpath-equality alone would falsely refuse
+// an ordinary project. Compare package identity (enclosing package.json name),
+// keeping realpath-equality as a fast path.
+const DEFAULT_JEST_ENVIRONMENT = "jest-environment-node";
+
+export function isDefaultNodeEnvironment(resolvedEnvironment: string, ownEnvironmentBase: string): boolean {
+	if (sameFile(resolvedEnvironment, ownEnvironmentBase)) return true;
+	return enclosingPackageName(resolvedEnvironment) === DEFAULT_JEST_ENVIRONMENT;
+}
+
 function sameFile(a: string, b: string): boolean {
 	try {
 		return realpathSync(a) === realpathSync(b);
 	} catch {
 		return resolve(a) === resolve(b);
+	}
+}
+
+// Walk up from a file to its nearest enclosing package.json and return its
+// `name`, or null if none is reachable/parseable. Stops at the filesystem root.
+function enclosingPackageName(filePath: string): string | null {
+	let dir = dirname(resolve(filePath));
+	while (true) {
+		const manifest = join(dir, "package.json");
+		if (existsSync(manifest)) {
+			try {
+				const name = (JSON.parse(readFileSync(manifest, "utf8")) as { name?: unknown }).name;
+				if (typeof name === "string") return name;
+			} catch {
+				// Unreadable/invalid manifest: keep walking up.
+			}
+		}
+		const parent = dirname(dir);
+		if (parent === dir) return null;
+		dir = parent;
 	}
 }
 
