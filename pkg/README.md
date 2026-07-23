@@ -98,4 +98,13 @@ scales with failing-test diversity and falls with coverage breadth:
 - Jest requires jest-circus and the default Node environment. Custom/per-file environments
   and retry attempts are refused when they prevent one coverage record per reported test.
 
+### Known limitations (Jest)
+
+Two accepted risks in the Jest runner:
+
+- The incomplete-run guard is count-based (`numTotalTests` vs recorded coverage entries),
+  so an exactly offsetting pair of anomalies could in principle mask a partially-instrumented run.
+- Coverage of source modules shared across test files relies on V8's `Debugger.enable`
+  `scriptParsed` replay — standard behavior, but not yet pinned by a cross-file fixture.
+
 MIT.
