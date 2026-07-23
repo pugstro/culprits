@@ -26,6 +26,28 @@ export class NoJestError extends Error {
 	}
 }
 
+export const MIN_JEST_MAJOR = 30;
+
+export class UnsupportedJestVersionError extends Error {
+	constructor(readonly found: string) {
+		super(
+			`this project's Jest is ${found}, but culprits requires Jest ${MIN_JEST_MAJOR}+ ` +
+				"(peerDependencies range >=30). Upgrade Jest, or run culprits against Vitest.",
+		);
+		this.name = "UnsupportedJestVersionError";
+	}
+}
+
+// Parse the leading integer of a semver string. Returns null when the version
+// is absent or unparseable, so the caller can decide the fallback behavior.
+function majorVersion(version: unknown): number | null {
+	if (typeof version !== "string") return null;
+	const match = version.trim().match(/^\d+/);
+	if (!match) return null;
+	const major = Number(match[0]);
+	return Number.isInteger(major) ? major : null;
+}
+
 export function resolveJest(projectRoot: string): ResolvedJest {
 	const projectRequire = createRequire(join(projectRoot, "package.json"));
 	let pkgJsonPath: string;
@@ -34,7 +56,16 @@ export function resolveJest(projectRoot: string): ResolvedJest {
 	} catch {
 		throw new NoJestError();
 	}
-	const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf8")) as { bin?: string | Record<string, string> };
+	const pkg = JSON.parse(readFileSync(pkgJsonPath, "utf8")) as {
+		bin?: string | Record<string, string>;
+		version?: unknown;
+	};
+	// peerDependencies (>=30) is advisory only — pnpm/yarn/bun routinely install
+	// out-of-range peers, so verify the resolved installation at runtime.
+	const major = majorVersion(pkg.version);
+	if (major != null && major < MIN_JEST_MAJOR) {
+		throw new UnsupportedJestVersionError(typeof pkg.version === "string" ? pkg.version : String(pkg.version));
+	}
 	const binRel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.jest;
 	if (!binRel) throw new NoJestError();
 

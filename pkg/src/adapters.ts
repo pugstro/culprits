@@ -11,7 +11,7 @@ import {
 	resolveVitest,
 	type CollectResult,
 } from "./collect.js";
-import { collectJest, inspectJestConfig, NoJestError, resolveJest } from "./jest-collect.js";
+import { collectJest, inspectJestConfig, NoJestError, resolveJest, UnsupportedJestVersionError } from "./jest-collect.js";
 import { CoverageMapper, type TransformBridge } from "./map.js";
 
 export type RunnerName = "vitest" | "jest";
@@ -144,6 +144,9 @@ async function prepareJest(projectRoot: string, passthroughArgs: string[]): Prom
 				2,
 				"missing",
 			);
+		}
+		if (error instanceof UnsupportedJestVersionError) {
+			throw new RunnerAdapterError(`culprits: ${error.message}\n`, 2, "setup");
 		}
 		if (error instanceof SuspectSetupError) {
 			throw new RunnerAdapterError(`culprits: ${error.message}\n`, 1);
