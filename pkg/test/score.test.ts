@@ -81,6 +81,14 @@ describe("json encoding", () => {
 		const json = formatJson(report(1, 0.5, 1, { ef: 1, ep: 1, nf: 1, np: 1 }));
 		expect(json).toContain('"counters": { "ef": 1, "ep": 1, "nf": 1, "np": 1 },');
 	});
+
+	test("runner field is parameterized for Jest", () => {
+		const json = formatJson({
+			...report(1, 1, 1, { ef: 1, ep: 0, nf: 0, np: 0 }),
+			runner: "jest",
+		});
+		expect(json).toContain('"runner": "jest",');
+	});
 });
 
 describe("human encoding", () => {
@@ -110,6 +118,11 @@ describe("human encoding", () => {
 		const out = formatHuman(badgeReport({ ef: 1, ep: 0, nf: 0, np: 1 }));
 		expect(out.startsWith("culprits · runner: vitest ·")).toBe(true);
 		expect(out).toContain("ranked by dstar2");
+	});
+
+	test("header reports the selected Jest runner", () => {
+		const out = formatHuman({ ...badgeReport({ ef: 1, ep: 0, nf: 0, np: 1 }), runner: "jest" });
+		expect(out.startsWith("culprits · runner: jest ·")).toBe(true);
 	});
 });
 

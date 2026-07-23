@@ -2,7 +2,8 @@
 
 **Test fails, 40 lines changed — these 3 lines are the culprits.**
 
-`culprits` runs your project's existing [vitest](https://vitest.dev) suite once with
+`culprits` runs your project's existing [Vitest](https://vitest.dev) or [Jest](https://jestjs.io)
+suite once with
 per-test coverage and prints a small ranked list of the source lines most likely to be
 the bug — the lines covered disproportionately by *failing* tests versus passing ones.
 Every suspect comes with evidence: its scores and the failing tests that hit it.
@@ -41,13 +42,25 @@ culprits                 # human-readable ranked list (default top 10)
 culprits --json          # machine format, byte-stable on stdout
 culprits -n 20           # show the top 20
 culprits --all           # every line with a nonzero score
-culprits -- test/area    # everything after -- is passed through to vitest
+culprits --runner jest   # override automatic runner detection
+culprits -- test/area    # everything after -- is passed through to the runner
 ```
 
-vitest's own reporter goes to stderr; the culprits report is the only thing on stdout,
+The runner's own reporter goes to stderr; the culprits report is the only thing on stdout,
 so `culprits --json > out.json` and piping into an agent just work. Exit codes are the
 contract: `0` ranking produced, `3` suite is green, `2` usage error/refusal, `1` runtime
 failure. Full contract and flag details: [pkg/README.md](pkg/README.md).
+
+## Runner support
+
+| Runner | Versions | Configuration | Multi-project |
+|--------|----------|---------------|---------------|
+| Vitest | 4+ | Existing config is merged; aliases/plugins/includes survive | Refused |
+| Jest | 30+ | Existing config stays active; environment is injected by CLI | Refused |
+
+Detection prefers an explicit Jest config or `package.json` `jest` field, then a sole
+declared Jest dependency; otherwise it keeps the Vitest default. Override with
+`--runner vitest|jest`.
 
 ## What to expect from the ranking
 
@@ -75,11 +88,13 @@ including the measured cases where scoping *hurts* the ranking.
 
 ## How it works
 
-A custom vitest runner (injected via a synthetic config that `mergeConfig`s on top of
-your project's own, so aliases/plugins/includes are inherited) snapshots V8 precise
-coverage around every test. Per line it counts failing/passing tests covering it and
-ranks by DStar2, breaking ties with Ochiai. If any test file fails to *collect*,
-culprits refuses rather than ranking a partial run.
+A runner adapter snapshots V8 precise coverage around every test. Vitest uses a custom
+runner injected through a merged synthetic config; Jest uses a custom jest-circus test
+environment selected on the command line with `--runInBand --maxConcurrency=1`. Both
+paths inherit the project's own transforms, aliases, and test matching. Per line,
+culprits counts failing/passing tests covering it and ranks by DStar2, breaking ties
+with Ochiai. If any test file fails to *collect*, it refuses rather than ranking a
+partial run.
 
 The technique is spectrum-based fault localization — a 1997-lineage method
 (Reps/Ball/Das/Larus FSE '97; Tarantula, Jones et al.; Ochiai, Abreu et al.; DStar,
@@ -88,13 +103,17 @@ DStar2-as-default is a measured choice, not a preference: on a 24-seeded-bug ben
 across 7 repos it was never worse than Ochiai and strictly better in 7 trials. Scoring
 derivation: [spec/output-samples/DERIVATION.md](spec/output-samples/DERIVATION.md).
 
-## Limitations (v1)
+## Limitations
 
-- **vitest only** (jest is the first candidate for v1.1).
+- **Vitest 4+ and Jest 30+ only.** Use `--runner vitest|jest` when detection is ambiguous.
 - Module-scope (top-level) code is not ranked — it runs once at import time and belongs
   to no single test.
-- Vitest workspace / `test.projects` configs are refused in v1 — run inside an
-  individual project directory instead.
+- Vitest workspace / `test.projects` and Jest `projects` configs are refused — run
+  inside an individual project directory instead.
+- Jest transforms must provide a usable source map; files whose executed code cannot be
+  mapped safely are excluded rather than assigned guessed line numbers.
+- Jest currently requires jest-circus with its default Node environment. Custom/per-file
+  environments and test retries are refused when they break one-record-per-test attribution.
 - `test.concurrent` tests are serialized so their coverage can be attributed.
 
 ## Repo layout
