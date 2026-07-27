@@ -1,6 +1,6 @@
 {
   "name": "@precisionutilityguild/culprits",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Spectrum-based fault localization for Vitest and Jest — ranks the lines most likely to be your bug.",
   "keywords": [
     "fault-localization",
